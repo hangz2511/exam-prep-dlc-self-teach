@@ -10,8 +10,8 @@ from pathlib import Path
 
 from . import page
 from .db import Store, connect, dump
-from .derive import FORMS, coverage
-from .practice import CAUSES, Practice, paper
+from .derive import FORMS, coverage, syndromes
+from .practice import CAUSES, Practice, cheatsheet, error_pool, paper
 
 WRITES = """init,page rebuild,status set,directive add,directive revoke,material import,material revise,material retire,
 clue import,clue resolve,catalog import,catalog link,catalog revise,claim import,plan set,
@@ -213,6 +213,32 @@ def query(c, cmd, o):
                 "evidence": current,
                 "rounds": selected,
             }
+        if o.view == "error-pool":
+            return error_pool(c, actions)
+        if o.view == "cheatsheet":
+            return cheatsheet(c, actions)
+        if o.view == "syndromes":
+            found = syndromes(actions)
+            if not found:
+                return "# 通病\n\n没有重复三次以上的错因。\n"
+            return (
+                "|错因|次数|涉及动作|对策|\n|---|---:|---:|---|\n"
+                + "\n".join(
+                    "|"
+                    + "|".join(
+                        str(v)
+                        for v in (
+                            s["cause"],
+                            s["count"],
+                            len(s["actions"]),
+                            s["advice"],
+                        )
+                    )
+                    + "|"
+                    for s in found
+                )
+                + "\n"
+            )
         if o.view == "plan":
             return "# 复习计划\n\n" + str(c.info.get("plan", "尚未安排"))
         if o.view == "summary":
@@ -345,7 +371,10 @@ HELP = {
     '换标答示例 {"id":"j1","reason":"原标答漏端点","judgement":{"disposition":"待复核"},"answer":"闭区间两端都包含","points":["端点规则"],"check":{"method":"代入端点","result":"x=2 与 x=7 均满足"}}',
     "course finish": '结案前须无未结轮次。{"reason":"依据"}',
     "course reopen": '重新开放课程。{"reason":"依据"}',
-    "export": "--view topics|plan|paper|feedback|summary|study-source。paper 和 feedback 需 --round 或 --attempt，只按整轮导出。--output 新文件路径。",
+    "export": "--view topics|plan|paper|feedback|summary|error-pool|cheatsheet|syndromes|study-source。"
+    "paper 和 feedback 需 --round 或 --attempt，只按整轮导出。--output 新文件路径。"
+    "error-pool 为三行错题，cheatsheet 为已练动作的一页速查，syndromes 为重复三次以上的错因与对策；"
+    "后两者含标答，结案前只列要求。",
     "round sheet": "--attempt t1。responses 为已收作答，missing 为未判槽位。只补缺项。",
     "round show": "--round r1 或 --attempt t1 默认公开题面。--internal 包含答案，禁止直接交付。",
     "resume": "接续摘要：course coverage directives page occupied latest next conflicts active review check clues。",
@@ -397,7 +426,17 @@ def main():
         p.add_argument("--" + name, action="store_true")
     p.add_argument(
         "--view",
-        choices=["topics", "plan", "paper", "feedback", "study-source", "summary"],
+        choices=[
+            "topics",
+            "plan",
+            "paper",
+            "feedback",
+            "study-source",
+            "summary",
+            "error-pool",
+            "cheatsheet",
+            "syndromes",
+        ],
         default="topics",
     )
     if "--help" in sys.argv:

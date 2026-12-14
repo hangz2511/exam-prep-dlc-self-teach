@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from .db import Store
@@ -83,6 +83,7 @@ class Course(Store):
     def actions(self):
         evidence = defaultdict(list)
         current = self.current()
+        now = datetime.now()
         links = defaultdict(set)
         for link in self.all("link"):
             links[link["slot"]].add(link["action"])
@@ -124,7 +125,7 @@ class Course(Store):
                 record["where"] = self.target(record["target"], legacy=True)
         result = []
         for a in self.all("action"):
-            state = replay(a["target"], evidence[a["id"]])
+            state = replay(a["target"], evidence[a["id"]], now)
             if a["id"] in pending:
                 state["pending"] = pending[a["id"]]
                 if state["reason"] == "未安排":

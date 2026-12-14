@@ -87,6 +87,36 @@ class Workflow(CliCase):
         self.call("course finish", {"reason": "完成"})
         self.call("plan set", {"plan": "x"}, True)
 
+    def test_pools(self):
+        self.send()
+        self.call(
+            "round grade --attempt t1 --close",
+            {
+                "responses": [{"part": "p1", "state": "已作答", "answer": "4 个"}],
+                "judgements": [
+                    {
+                        "slot": "s1",
+                        "disposition": "有效",
+                        "result": "错或部分错",
+                        "causes": ["概念遗忘", "计算与审题失误"],
+                        "note": "6-2+1=5，漏了起点",
+                    }
+                ],
+            },
+        )
+        self.assertTrue(self.call("history")[-1].get("at"))
+        gap = next(a for a in self.call("gaps") if a["id"] == "a1")
+        self.assertEqual(gap["days"], 0)
+        pool = self.call("export --view error-pool --json")
+        self.assertIn("错答：4 个", pool)
+        self.assertIn("正确：5 个整数", pool)
+        self.assertIn("错因：6-2+1=5，漏了起点", pool)
+        self.assertIn("共 1 条", pool)
+        sheet = self.call("export --view cheatsheet --json")
+        self.assertIn("闭区间", sheet)
+        self.assertIn("5 个整数", sheet)
+        self.assertIn("没有重复三次", self.call("export --view syndromes --json"))
+
     def test_partial(self):
         part = self.q["questions"][0]["parts"][0]
         part["slots"].append({"action": "a2", "role": "主", "form": "应用"})

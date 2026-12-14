@@ -1,6 +1,6 @@
 import unittest
 
-from exam_prep.derive import FAIL, coverage, replay, scope
+from exam_prep.derive import FAIL, coverage, days_since, replay, scope, syndromes
 
 
 def j(n, result="独立全对", role="主", form="应用", origin="q", condition="x"):
@@ -68,3 +68,29 @@ class Decisions(unittest.TestCase):
             self.assertEqual(scope(a, claims, orders, None)["scope"], expected)
         self.assertEqual(scope(dict(a, source=None), [], [], None)["scope"], "待核候选")
         self.assertEqual(coverage([])["total"], 0)
+
+    def test_stamp_and_failure_reason(self):
+        from datetime import datetime
+
+        rows = [dict(j(1), at="2026-12-10T09:00:00")]
+        now = datetime(2026, 12, 14, 9, 0)
+        self.assertEqual(replay("应用", rows, now)["days"], 4)
+        self.assertIsNone(replay("应用", rows)["days"])
+        self.assertIsNone(days_since("坏时间", now))
+        self.assertEqual(replay("应用", [dict(j(1), causes=None)])["causes"], [])
+        # 同一尝试里先错后对：状态是待复测，原因不能写成矛盾的成功
+        mixed = [dict(j(1), result=FAIL, causes=["概念遗忘"]), j(1)]
+        self.assertEqual(replay("应用", mixed)["reason"], FAIL)
+
+    def test_syndromes(self):
+        rows = [
+            dict(j(1), scope="主练", causes=["概念遗忘"]),
+            dict(j(2), scope="主练", causes=["概念遗忘", "原理误区"]),
+            dict(j(3), scope="主练", causes=["概念遗忘"]),
+            dict(j(4), scope="了解", causes=["概念遗忘"]),
+        ]
+        got = syndromes(rows)
+        self.assertEqual([s["cause"] for s in got], ["概念遗忘"])
+        self.assertEqual((got[0]["count"], len(got[0]["actions"])), (3, 3))
+        self.assertTrue(got[0]["advice"])
+        self.assertEqual(syndromes(rows, 4), [])

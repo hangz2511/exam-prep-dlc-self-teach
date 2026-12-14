@@ -1,9 +1,18 @@
 """Pure decisions over ordered course facts."""
 
+from datetime import datetime
 from itertools import combinations, groupby
 
 FORMS = "辨认 回忆 应用"
 FAIL = "错或部分错"
+
+ADVICE = {
+    "概念遗忘": "合上资料短问一次，先写再对，不复述整章",
+    "原理误区": "换边界条件重问，答完补一句因果",
+    "方法盲区": "独立完成一次关键操作，只看首处偏差",
+    "计算与审题失误": "换单位 → 代公式 → 算到底 → 带单位写答",
+    "归因待查": "回看原答，先定位错在哪一步再归类",
+}
 
 
 def scope(a, claims, directives, scene):
@@ -55,22 +64,39 @@ def scope(a, claims, directives, scene):
     }
 
 
-def replay(target, rows):
+def days_since(stamp, now=None):
+    """Whole days between an ISO stamp and now. Unknown stamps stay unknown."""
+    if not stamp or now is None:
+        return None
+    try:
+        then = datetime.fromisoformat(stamp)
+    except (TypeError, ValueError):
+        return None
+    if then.tzinfo and not now.tzinfo:
+        now = now.replace(tzinfo=then.tzinfo)
+    return max((now - then).days, 0)
+
+
+def replay(target, rows, now=None):
     tested = matched = gap = passed = False
     wins = []
     review = []
     causes = set()
     reason = "未安排"
+    last = None
     for attempt, batch in groupby(rows, lambda j: j["order"]):
         errors, successes = [], []
         for j in batch:
-            reason = j["disposition"]
-            if reason == "待复核":
+            if j["disposition"] == "待复核":
                 review.append(j["id"])
-            if reason != "有效":
+            if j["disposition"] != "有效":
+                if reason == "未安排":
+                    reason = j["disposition"]
                 continue
             reason = j["result"]
-            if reason == FAIL:
+            if j.get("at"):
+                last = j["at"]
+            if j["result"] == FAIL:
                 errors.append(j)
             if j["role"] != "主":
                 continue
@@ -90,8 +116,9 @@ def replay(target, rows):
             wins.clear()
             passed = False
             gap = True
+            reason = FAIL
             for j in errors:
-                causes.update(j["causes"])
+                causes.update(j.get("causes") or [])
             continue
         wins.extend(successes)
         if target == "辨认":
@@ -121,7 +148,30 @@ def replay(target, rows):
         "causes": sorted(causes),
         "review": review,
         "reason": "辨认待二检" if wins and not passed else reason,
+        "last": last,
+        "days": days_since(last, now),
     }
+
+
+def syndromes(rows, threshold=3):
+    """Causes that repeat across actions, so one fix can clear several gaps."""
+    count, hit = {}, {}
+    for a in rows:
+        if a["scope"] not in ("主练", "额外练习"):
+            continue
+        for cause in a.get("causes") or []:
+            count[cause] = count.get(cause, 0) + 1
+            hit.setdefault(cause, []).append(a["id"])
+    return [
+        {
+            "cause": cause,
+            "count": n,
+            "actions": hit[cause],
+            "advice": ADVICE.get(cause, ""),
+        }
+        for cause, n in sorted(count.items(), key=lambda kv: (-kv[1], kv[0]))
+        if n >= threshold
+    ]
 
 
 def coverage(rows):

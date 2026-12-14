@@ -2,9 +2,7 @@
 
 <a id="install"></a>
 
-## 从源码安装与试用
-
-初次使用可直接[下载完整安装包](../INSTALL.md)。以下步骤适用于保留源码目录的开发者。
+## 安装与试用
 
 宿主需要能加载本地 Skill、读取课程文件并执行终端命令。配套的 `prep` 使用 Python 3.11+ 标准库。请使用同一版本的 Skill 和 CLI。
 
@@ -30,16 +28,17 @@
 | 发题 | round prepare 可加 --publish，或另用 round publish --round r1。配图用 questions[].images 相对路径数组。每轮内 part 的 key 唯一。可独立作答、独立评阅的小问各用一个 part；同一动作可分属多个 part，在每个 part 中只登记一次。公共条件、单位和并排短表放 stem，prompt 只写本问要求。题号与小问号由程序生成，stem、prompt 不手写编号。重做传 redo 指向原轮次并沿用原题 key。修改已准备的题面时先 cancel 写明 reason，再 prepare 新版本。publish 与 prepare 回执均含 version，实际送达后 round confirm --round r1 提交 |
 | 评阅 | round list/show 查看，show 加 --internal 才显示评分依据。round sheet --attempt t1 取待评槽位。attempt receive 可分批提交。round grade 的 extra 数组按 part、action、role、form、reason 追加事后映射，先入库再取批改单。最后一次带 --close 或单独 round close --attempt t1。评阅按 part 核对原答与标答的等价性，有疑义时用反例或代入结果核查。交白卷仍需提供有效处置 |
 | 纠错 | review list 查存疑，review resolve 与 correct 用当前判读 ID、内部修订原因 reason 和替代 judgement。有效判读的 note 会进入可公开的评阅。更正标准答案必须同时提供顶层 answer、新的非空 points 数组。原有 check 时同步替换 check（method、result），不得沿用旧核验。同问其余有效判读回到待复核。history 保留历次版本。stats 显示错因、实练次数与覆盖 |
-| 交付 | export --view 取 topics、plan、paper、feedback、summary 或内部 study-source。paper 和 feedback 传 --round 或 --attempt，保存 Markdown 时配图随文复制。讲评不提前展开未交齐的共享题。course finish/reopen 带 reason。结束课程不删除资料 |
+| 交付 | export --view 取 topics、plan、paper、feedback、summary、error-pool、cheatsheet、syndromes 或内部 study-source。paper 和 feedback 传 --round 或 --attempt，保存 Markdown 时配图随文复制。讲评不提前展开未交齐的共享题。course finish/reopen 带 reason。结束课程不删除资料 |
 
 写入示例见各命令 --help 及下方合成流程。回执丢失先查 resume、round list 或 history，禁止自动重发。手写答卷可提供课程相对路径 locator，另给 answer 摘要便于讲评。仅把已确认可以公开的文字放入 stem、prompt 和题图。程序无法保证题意唯一、图片语义或验算结论正确。
 
 ## 读写语义
 
 - resume 和 overview 返回相同结构。occupied 为占用练习页的活动轮次，course.page_round 是页面对应轮次，latest 为最后创建的轮次。active 含草稿。next 仅提示查询。check、review、conflicts 和 clues 分开核对。
-- coverage 只统计当前主练。total 为动作总数，tested 为有效主点实测数，matched 为至少一次形态匹配的实测数，passed 为当前通过数。后两者不能混用。gaps 含主练及额外练习的未通过或待复核项，选题排除 paused。恢复只解除暂停，移出须撤回原指令。
+- coverage 只统计当前主练。total 为动作总数，tested 为有效主点实测数，matched 为至少一次形态匹配的实测数，passed 为当前通过数。后两者不能混用。gaps 含主练及额外练习的未通过或待复核项，选题排除 paused。恢复只解除暂停，移出须撤回原指令。gaps 每项带 last 和 days：最近一次有效判读的本地时间戳与距今天数，从未判读时为空。
 - stats 的 historical 按当前版本的错因次数计，affected 按动作去重，open 为当前未消项错因，excluded 为排除数，rounds 为有有效判读的轮数。全部版本查 history。--round 与 --attempt 限定判读记录，不能把整体动作状态当作当轮统计。
 - export 的 paper、feedback 只按整轮导出，拒绝章节、主题与动作过滤。study-source 为内部素材，可能包含未发布答案，无完整 responses。原答用 round sheet 回取。--output 仅用于读取命令，不能覆盖原件、工作层或现有文件。
+- error-pool 按动作列出当前判读仍未消的错误，每条三行：要求、原答、标答。标答只在该小问可公开时出现，否则写待结案。cheatsheet 只收已实测动作，按章列要求与一句话标答，同样受可公开条件限制。syndromes 只统计主练和额外练习中重复三次以上的错因，给次数、涉及动作数与对策。三者都是 Markdown，只读当前判读链，不写库，不改变进度。
 - 作答状态、判读处置、有效表现及异常组合见 [评阅规程](../skills/exam-prep/references/grading.md)。missing 是未评槽位，awaiting_response 是待收小问，awaiting_grade 是已交未评槽位。接收后不重传同一小问。更正沿用未显式变更的实测形态、主辅和条件。
 
 ### 改判时区分修订原因和评语

@@ -1,5 +1,6 @@
 import hashlib
 import re
+from datetime import datetime
 
 from .course import Course, choice, fields, local
 from .db import dump
@@ -75,6 +76,105 @@ def paper(r, responses=None, grades=(), slots=()):
     if re.search(r"\]\(\s*<?(?:https?://|//)|<img\s", text, re.I):
         raise ValueError("题面和讲评需自包含，请移除远程链接或内嵌图片标签")
     return text
+
+
+def brief(text, limit=100):
+    text = " ".join(str(text).split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def parts_of(r):
+    return {p["key"]: p for q in r.get("questions", []) for p in q["parts"]}
+
+
+def revealable(c, current, r, part):
+    grades = [j for j in current if j["round"] == r["id"] and j["part"] == part]
+    return can_reveal(grades, c.slots(r["id"]), part)
+
+
+def settled_answer(c, current, r, j):
+    """One-line answer for a judged part, only once the part may be disclosed."""
+    part = parts_of(r).get(j["part"], {})
+    if part and revealable(c, current, r, j["part"]):
+        return part.get("private", {}).get("answer", "")
+    return ""
+
+
+def first_sentence(text, limit=90):
+    text = " ".join(str(text).split())
+    head = text.split("。")[0]
+    return brief(head + "。" if head != text else head, limit)
+
+
+def error_pool(c, actions):
+    """Three-line entries for every unnoticed failure, one per sub-question."""
+    rounds = {r["id"]: r for r in c.all("round")}
+    current = c.current()
+    lines, hits, heads = ["# 错题池", ""], 0, []
+    for a in actions:
+        if a["scope"] not in ("主练", "额外练习"):
+            continue
+        bad = [
+            j
+            for j in current
+            if j["action"] == a["id"]
+            and j["disposition"] == "有效"
+            and j["result"] == FAIL
+        ]
+        if a["state"] == "已达标" or not bad:
+            continue
+        head = a["chapter"] + " / " + a["topic"]
+        if head not in heads:
+            heads.append(head)
+            lines.extend(["## " + head, ""])
+        lines.extend(["### " + a["requirement"], ""])
+        several = len(bad) > 1
+        for j in bad:
+            r = rounds.get(j["round"], {})
+            part = parts_of(r).get(j["part"], {})
+            said = c.responses(r.get("number")).get(j["part"], {})
+            wrong = said.get("answer") or said.get("state") or "未收答卷"
+            fix = settled_answer(c, current, r, j)
+            note = public_note(j)
+            if several and part.get("prompt"):
+                lines.append("问：" + brief(part["prompt"], 60))
+            lines.append("错答：" + brief(wrong))
+            lines.append("正确：" + brief(first_sentence(fix) if fix else "待结案后看标答", 160))
+            lines.append("错因：" + (brief(note, 120) if note else "见正面理由，未另写"))
+            lines.append("")
+            hits += 1
+    if not hits:
+        return "# 错题池\n\n没有未消的错误。\n"
+    lines.append("共 " + str(hits) + " 条，涉及 " + str(len(heads)) + " 个主题。\n")
+    return "\n".join(lines)
+
+
+def cheatsheet(c, actions):
+    """One page for the last half hour: what was practised and how it is answered."""
+    rounds = {r["id"]: r for r in c.all("round")}
+    current = c.current()
+    lines, hits, heads = ["# 速查", ""], 0, []
+    for a in actions:
+        if a["scope"] not in ("主练", "额外练习") or a["state"] == "未实测":
+            continue
+        head = a["chapter"] + " / " + a["topic"]
+        if head not in heads:
+            heads.append(head)
+            lines.extend(([""] if hits else []) + ["## " + head, ""])
+        answer = ""
+        judged = [j for j in current if j["action"] == a["id"]]
+        for j in reversed(judged):
+            r = rounds.get(j["round"])
+            if r:
+                answer = settled_answer(c, current, r, j)
+            if answer:
+                break
+        lines.append("- " + a["requirement"] + " —— " + (brief(answer) or "答案待结案"))
+        hits += 1
+    if not hits:
+        return "# 速查\n\n还没有实测过的动作。\n"
+    lines.append("\n共 " + str(hits) + " 条。\n")
+    return "\n".join(lines)
 
 
 class Practice(Course):
@@ -283,10 +383,11 @@ class Practice(Course):
             "result" in j
             or "causes" in j
             or (not j.get("note") and not revision_reason)
-            or j["disposition"] == "排除"
-            and not previous
-            or j["disposition"] in ("未触达", "已改阅读")
-            and state != j["disposition"]
+            or (j["disposition"] == "排除" and previous is None)
+            or (
+                j["disposition"] in ("未触达", "已改阅读")
+                and state != j["disposition"]
+            )
         ):
             raise ValueError("非有效处置须与作答一致，初判需 note，且不判正误")
         if (
@@ -296,6 +397,7 @@ class Practice(Course):
             ).fetchone()
         ):
             raise ValueError("已有判读，请用 correct " + s["id"])
+        j.setdefault("at", datetime.now().isoformat(timespec="seconds"))
         if revision_reason:
             j["revision_reason"] = revision_reason
         self.db.execute(
