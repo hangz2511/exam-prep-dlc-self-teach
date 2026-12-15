@@ -1,6 +1,6 @@
 ---
 name: explain-prep
-description: 备考讲解层。把每个考点写成一页"讲解卡"，标明能答到几分，用机器检查哪些考点只写到小题深度、哪些压根没卡。与 exam-prep 配合：先讲卡，再出换条件的题验证，判读记受提示完成。Used when review material must be turned into exam-ready explanations rather than notes.
+description: 备考讲解层。把每个考点写成一页"讲解卡"，标明能答到几分，用机器检查哪些考点只写到小题深度、哪些压根没卡。与 exam-prep 配合：先讲卡，再出换条件的题验证，判读记非独立。Used when review material must be turned into exam-ready explanations rather than notes.
 ---
 
 # 考点讲解
@@ -13,13 +13,13 @@ description: 备考讲解层。把每个考点写成一页"讲解卡"，标明�
 讲解卡（这一层） → 出题验证（exam-prep） → 判读记账（exam-prep）
 ```
 
-讲解在前，验证在中，记账在后。**讲解本身不产生证据**：讲完必须发一道换了条件的题，判读按 exam-prep 的规则记"受提示完成"，1 分，不晋级。没被验证的讲解，一律当作没讲。
+讲解在前，验证在中，记账在后。**讲解本身不产生证据**：讲完必须发一道换了条件的题，判读按 exam-prep 的规则记"非独立"，不计通过。没被验证的讲解，一律当作没讲。
 
 卡不是课件，也不是笔记。课件回答"这块讲什么"，卡回答"这块最多能出到几分、要写到哪一步"。
 
 ## 一张卡 = 一个考点
 
-卡头绑一个动作编号，正文六段，顺序固定：
+卡头绑一个考点编号（point list 的 id），正文六段，顺序固定：
 
 1. **结论**：不超过 3 句，先给答案，不给铺垫。
 2. **骨架**：一张表或一条流程，不超过 7 行。这是能在考场默写出来的那一层。
@@ -46,14 +46,14 @@ description: 备考讲解层。把每个考点写成一页"讲解卡"，标明�
 
 | 模式 | 怎么查 | 适合 |
 |---|---|---|
-| 真题反扫 | 把卷子每道题映射到动作，没卡的立刻补，卡档低于该题分值的标红 | 时间紧 |
-| 大纲人工过 | 按章列主练动作，逐个确认有卡、档位与作业或大纲的分值对得上 | 时间足 |
+| 真题反扫 | 把卷子每道题映射到考点，没卡的立刻补，卡档低于该题分值的标红 | 时间紧 |
+| 大纲人工过 | 按章列考内考点，逐个确认有卡、档位与作业或大纲的分值对得上 | 时间足 |
 
-机器部分跑 `scripts/check.py`，只回答三件事：哪些主练动作没有卡、哪些卡档低于声明分值、哪些大题档缺中间步。没装 exam-prep 时，先在别处导出 `prep catalog show --json`，再用 `--actions` 传文件；检查器只用标准库。
+机器部分跑 `scripts/check.py`，只回答三件事：哪些考内考点没有卡、哪些卡档低于声明分值、哪些大题档缺中间步。有课程目录时直接读 `prep point list --json`；没有就先把这份 JSON 存成文件，用 `--points` 传。检查器只用标准库。
 
 ```
 python scripts/check.py --cards <课程>/cards --root <课程根>
-python scripts/check.py --cards <课程>/cards --actions actions.json
+python scripts/check.py --cards <课程>/cards --points points.json
 ```
 
 ## 时间不够怎么裁
@@ -74,6 +74,6 @@ python scripts/check.py --cards <课程>/cards --actions actions.json
 
 ## 与 exam-prep 的接口
 
-- 卡头 `action` 用 `prep catalog show` 里的动作编号，不自己起名。
-- 验证题走 `prep round prepare`，动作与卡一致；讲完的判读记"受提示完成"。
-- `prep export --view cheatsheet` 只列练过的动作；本层的卡可以补上没练过的，但必须标来源，不能混算成已掌握。
+- 卡头 `point` 用 `prep point list --json` 里的考点 id，不自己起名。
+- 验证题走 `prep round draft`，考点与卡一致；讲完的判读记"非独立"。
+- `prep export points` 只列考点目录；本层的卡可以补上没测过的，但必须标来源，不能混算成已掌握。

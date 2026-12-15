@@ -1,5 +1,5 @@
 ---
-action: a3
+point: 3
 depth: 大题
 score: 10
 basis: 真题

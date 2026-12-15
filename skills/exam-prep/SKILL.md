@@ -1,73 +1,69 @@
 ---
 name: exam-prep
-description: 面向闭卷理解、计算和工科主干课的集中备考。用于盘点课件与真题、核对考试范围、安排复习计划、出题验算、批改答卷、追踪进度、错题复测与考后复盘。Closed-book exam practice and evidence tracking.
-compatibility: Requires Python 3.11+, the prep CLI with page rebuild support, local file access and command execution.
+description: >-
+  面向学习者的闭卷期末与考前自测刷题系统：核对课程范围、建考点与轮次纲要、出题验算、
+  批改闭卷作答、错题滚动复测、争议改判、标答与采分点勘误及考后复盘。Use when a
+  learner prepares for a closed-book exam or sends follow-ups like "接着刷上轮错题",
+  "这问判错了", or "只改标答". Do not use for teacher exam authoring, ordinary
+  homework grading, standalone coding projects, paper writing/translation, or
+  casual single-question concept Q&A.
 ---
 
-# 考前练习
+# 考前练习 · exam-prep
 
-学习者自主学习。把考试要求转为可独立验证的动作，通过实际作答回答考什么、练过什么、哪些已经达标、下一步练什么。默认高标准覆盖已确认的主练范围。未知考情如实说明。时间紧只报告进度、缺口和剩余任务。范围取舍、节奏和模式切换由学习者决定，不主动建议弃考点、降标或转阅读。
+面向闭卷理解、推导与计算类课程考试拿分。把考试要求转成可独立验证的考点与轮次预安排，通过一轮轮闭卷作答、逐问评阅与错题渐进滚动复测，回答考什么、练过什么、哪些已达标、下一步练什么。一门课（或一个独立考试科目）对应一个独立课程目录与独立数据库。
 
-## 接手后只处理当前请求
+下文以 `prep` 简写 `python "<SKILL_DIR>/scripts/prep.py" --dir "<COURSE_DIR>"`（`--dir` 省略时默认当前目录）。JSON 输入用 `--file <path>` 或 `--stdin` 二选一；字段白名单与可串行样例直接跑 `prep guide <init|practice|grade>` 获取。
 
-在课程根运行 `prep resume`。从其他目录调用时用 `prep --course-root <课程根> resume`，后续命令沿用同一根目录。确认新课且没有 `_agent/prep/prep.db` 才 `prep init`。已有旧库不覆盖。若命令或返回字段与本规程不符，核查安装版本，不自行改库。
+## 默认高标准
 
-先看学习者请求与 directives，再用 occupied 匹配 active 中占用页面的轮次。latest 可能只是草稿，next 仅供查询参考。若请求与未完任务无冲突，直接处理请求。所有编号以实际返回为准。以下各行按需选择，无须从头执行。
+按高标准规划、出题与验收，覆盖全部已确认的考内范围。时间紧或题目难时照常报告进度、缺口与剩余任务；一切范围取舍与策略降级由学习者主动提出。绝不主动建议放弃章节、切速读或做考试耐力训练。
 
-| 意图或状态 | 操作 |
-|---|---|
-| 初次盘点、补充材料或调整范围 | 读 [材料与范围](references/raw-and-topics.md)，查看 check 与 conflicts。增量只复核受影响对象 |
-| 安排进度 | 核对范围后用 plan set 保存 Markdown 安排，与核对清单分开交付。有日期按天，否则按顺序，默认不排小时。按要求预留自主阅读和缓冲，确认节奏再练 |
-| 准备题目 | 读 [出题规程](references/question-authoring.md)。按 gaps 和学习者目标选题，跳过暂停项。可分答分评的任务各用一个 part，编号交给程序 |
-| 待交付 | 按 [送达规程](references/question-authoring.md#送达与接续) 核对原对话、题面与版本，已发才确认，不重复发题 |
-| 已发、批改中、提交作答或更正 | 读 [评阅规程](references/grading.md)，查对应 round sheet，按小问核对原答和判定依据。可以只评本次指定部分 |
-| 查看进度或决定下一轮 | 查 `prep coverage` 和 `prep gaps`，按下方规则区分待办与复测。重复三次以上的错因查 `prep export --view syndromes` |
-| 整理错题或压速查页 | `prep export --view error-pool` 取三行错题，`--view cheatsheet` 取已练动作的一页速查。两者含标答，只有该小问可公开时才出现答案，未结案显示待结案 |
-| 指定复习材料 | 按明确要求整合原始材料与 `prep export --view study-source`。后者可能含未发题和答案，不直接交付。原答另查 round sheet。阅读、自评和答疑不晋级 |
-| 考后 | 读 [复盘规程](references/post-exam-review.md) |
+## 数据与文件边界
 
-## 按阅读目的组织内容
+- 账本、状态计算与页面渲染一律经 `prep.py`；做长尾统计时可只读查询 `prep.db`，严禁绕过 `prep.py` 直接写库。
+- 程序自动维护三份根目录文件：`练习.html` 随 `prep init` 立即生成；`考点.md`（分章 4 列表）在首次 `prep point import` 后生成；`备考纲要.md`（考情口径、轮次预安排表、待补疑点表）在首次写入非空 `exam_notes`、`roadmap` 或线索后生成（全空时不创建）。按天 `复习计划.md` 为可选独立文件，仅在学习者确认需要按天排期时在根目录创建维护；学习者也可随时要求生成速查表、易错点等自定义笔记，未经要求绝不向根目录散落过程性草稿。`raw/` 严格只读，临时验算脚本落 `<系统临时目录>/exam-prep/<course>/`（Windows 为 `%TEMP%`）。
+- 与学习者沟通统一用直白汉语：考点、第 N 轮、错因；状态说成「未测 / 待复测 / 初步过 / 已过」对应「还没测 / 需再练 / 接近达标 / 已达标」。内部程序术语留在内部。
 
-- 盘点、进度和计划可用表格、分组或短段落。保留有助于决定下一步的数量、变化、冲突和未决事项。学习者询问处理过程时，直接说明。
-- 试卷只放作答所需的信息。评阅把原答与判定依据放在对应小问旁。若另给总览，让关键结论能单独读懂，避免只列错因标签或重复整段解法。
-- 个性化材料按学习者的用途、范围、形式和深度组织。回顾个人表现时保留相关作答和变化。只在有助于本次阅读时加入进度或安排。涉及公式或操作规则时，就近写明适用条件，核对边界情形。
-- 正常交付省去内部操作流水和“已按要求排版”等自我说明。影响使用的异常、判定变更和需要学习者确认的事项要说清楚。
+## 证据与偏好
 
-## 从进度确定下一步
+- 闭卷独立作答是唯一的掌握证据；阅读、示范题、看答案、自评与外部聊天记录只作参考。
+- 范围、考频、题型与作业题号只写有材料依据的内容，缺处如实标未知，绝不编造。
+- 跨轮呈现与节奏偏好先从 `prep course show --json` 读取 `course.preferences`，合并同义项、更新冲突项、保留其他项，再用 `prep course set` 整组替换。最多 8 条，每条 1–60 字且非空白；仍超限时保留原组，请学习者选择取舍。偏好只留在库内供内部遵守，不写入 `备考纲要.md`；不写入能力/人格标签，也不写入会覆写渐进滚动配额（如“先清空全部错题再推新章”）或改变闭卷验收标准的条目。
 
-用 coverage 报告当前主练总数 total、有效主点实测 tested、按目标形态实测 matched、当前通过 passed。matched 只说明考查方式符合要求，答错也计入。只有 passed 表示达标。暂停不改变主练分母，额外练习和资料缺口单列。计数不能换算为卷面得分、剩余时长或全卷覆盖率。
+## 接手第一步
 
-看 gaps 时先核对 paused、pending 和 review。暂停项不排题，已安排的查原轮，已交未评的先补评。待复核可以与已达标并存，先查争议判读。再按 state 选题：
+每次接手先执行 `prep status`，按返回值分流：
 
-- 未实测：安排能独立评分的主点，未测不能判为不会。
-- 形态不足：按 target 补测。例如只从选项中认出步骤，仍需按要求无提示写出步骤。
-- 待复测：用 `prep inspect --action a1` 核对实测条件和错因。辨认待二检时换原型和判断条件，见 [出题规程](references/question-authoring.md)。
-- `days` 是距上次有效判读的天数。刚练过就复测，测的是短期记忆；隔一轮再考才发现真遗忘。同一批题答对后当天再考，不能当作已掌握。
+- 返回未初始化（`--json` 中 `initialized: false`）→ 进入阶段 1 建库；先按 `references/scope-and-plan.md` 输出情报现状卡并停笔，收到学习者回复前不 `prep init`、不导入考点、不出题。
+- 存在 `待批改` 轮次 → 从 `active_round.id` 用 `prep round show <id> --for-grade` 取回冻结卷面，按学习者意图仅重述公开题面（不泄露标答）或收卷批改；已有待批改卷时不直接发布第二份。
+- 需要完整轮次纲要 `roadmap`、按章筛选或未截断队列/线索时补读 `prep status --json`（按章加 `--chapter "<完整章名>"`，同时筛选覆盖、队列、线索与涉及该章的 `roadmap` 轮次）；若 `has_study_plan_file` 为 `true` 且本次涉及出题或调计划，一并读取根目录 `复习计划.md`。
 
-只解释 CLI 返回的状态。回忆、应用要求目标形态下主点独立全对一次，辨认需两次不同的独立证据。同一动作在同轮有明确错误时，无论主辅，错误均优先于成功，后续用主点复测。暂计分、阅读和自评不晋级。
+建库后在停顿 2 与学习者充分共商考点范围、轮次预安排与是否制定按天 `复习计划.md`（支持多轮讨论），确认后再按学习者明确指令开练（仅当学习者首句明确同时放弃考点确认、路线确认与按天计划询问时，可先落盘并在对话中给 1 行摘要后直接开练；「直接开始练习」「不用先看课件」不构成此例外）；复习中途遇边界、节奏或计划偏离时，同样先短问建议再动手推进。
 
-## 一局的规模
+## 阶段路由
 
-一轮是一局，不是一章。默认不超过 6 题，估时 20–40 分钟；超过就拆成两轮发。一局至少 2 题要算或推演，至少 1 题有两个小问，至少 1 题问因果。全是背诵题的局，分数没有信息量。
+每份规程按「进入取什么 → 做什么判断 → 何时停止写入 → 产出什么结果」组织，只从本文件单层引用。
 
-局末报分：独立全对 2 分，受提示完成、猜对或有疑 1 分，错或部分错 0 分，满分是 2 × 题数。6 题 12 分时，10 分及以上算过；8–9 分过，但下一轮开场先重考错题；低于 8 分重讲这一块再开一局。其他题量按同一比例折算。
+| 当前任务 | 读取规程 | 配合入口 |
+| --- | --- | --- |
+| 建库、补料、调范围/权重、共商与修订纲要/计划 | [references/scope-and-plan.md](references/scope-and-plan.md) | `prep guide init` |
+| 出题、改草稿、验算、发布 | [references/question-authoring.md](references/question-authoring.md) | `prep guide practice` |
+| 收卷、批改、争议改判 | [references/grading.md](references/grading.md) | `prep guide grade` |
+| 考后复盘 | [references/post-exam-review.md](references/post-exam-review.md) | `prep status --json` |
 
-同一天连续两局不过，换章。不是学习者笨，是这一块的地基没建立起来。分数只用于判断本轮下一步，不写进 coverage，不换算卷面得分，也不改判读。
+## 9 入口速查
 
-## 讲与验的边界
+| 入口 | 常用写法与职责 |
+| --- | --- |
+| `guide` | `prep guide [阶段] [--json]`（阶段取 `init` / `practice` / `grade`）：取白名单字段与端到端 JSON 样例 |
+| `init` | `prep init --name <课程名> [--exam-date YYYY-MM-DD]`：初始化课程库 |
+| `course` | `prep course show [--json]`、`prep course set`（输入走 `--file <p>` 或 `--stdin`）：课程名、考试日期、考情、轮次纲要 `roadmap`、偏好 |
+| `point` | `prep point` 下辖 `import` / `list [--ids 1,2]` / `update` / `split` / `delete`：考点目录与调整 |
+| `clue` | `prep clue` 下辖 `add` / `list` / `resolve`：待补疑点与可追踪线索 |
+| `round` | `prep round` 下辖 `draft` / `update` / `publish` / `grade` / `show` / `list` / `delete`（仅撤草稿/待批改）：练习轮次 |
+| `status` | `prep status [--chapter <c>] [--json]`：进度、队列、轮次纲要进度（含 `course.has_roadmap`）、线索、`has_study_plan_file`、活跃轮 |
+| `sync` | `prep sync [--all-views]`：只读重建 `练习.html`（总是）、`考点.md`（有有效点或文件存在时）、`备考纲要.md`（有考情/纲要/未关线索或文件存在时）；加 `--all-views` 同时重建全部已批历史页，不触碰 `复习计划.md`、自定义笔记与 `views/mistakes.html` |
+| `export` | `prep export` 下辖 `points` / `outline` / `feedback` / `mistakes`：导出材料 |
 
-学习者说"这块不懂"时可以讲，但讲完必须验。
-
-- 只讲这一处：不超过 3 句机制，或一张不超过 5 行的对照表。整章内容和课件式材料不在这里做。
-- 讲完立刻给 1 道同一动作、换了条件的小问。判读记"受提示完成"，1 分，不晋级。
-- 讲解本身不产生证据。没答这道题就把讲解当掌握，等于自己骗自己。
-- 已达标动作不因讲解改写证据。学习者没问就不主动讲；评阅只覆盖首处偏差和该问的解法。
-
-## 执行与恢复
-
-字段、枚举和回执查 `prep <命令> --help`，不需要阅读源码。需要载荷时用 UTF-8 JSON 对象经 `--input -` 传入。init、round publish、page rebuild 不接收载荷，round close 可直接带 --attempt。禁止手写 SQL 修改进度或另维护动态台账。
-
-- 业务校验失败先修正输入。回执中断先查 resume、round list、sheet 或 history，确认未写入再重试。
-- 退出码 3 且 committed=true 表示业务已入库。页面过期或缺失时处理提示的问题，执行 `prep page rebuild`。遇到人工同名文件停止覆盖。不要重复提交业务命令。
-- 发布、确认、结案、已结案当前轮改判后查 page，成功才提醒刷新课程根的 `练习.html`。程序只维护这一页，部分交卷不刷新评阅，下一轮发布覆盖旧页。评阅页切回试卷仍含答案，不用作新卷。作答通过对话接收。
-- 对话交付完整题面和可公开的评阅，图随文，不要求外部查阅，不暴露内部编号、私有字段和路径。缺图先核对原件，不重画冒充原题。不主动扩写课程讲授。
+参数细节与载荷结构一律走 `prep guide <phase>`。报错明确已建库或已提交时，绝不重复提交写命令，排除占用后按报错提示只重建派生文件：页面重建用 `prep round show --html`（初始化/发布/删卷）或 `prep round show <id> --html`（批改/改判），`考点.md` / `备考纲要.md` 或整套派生文件重建用 `prep sync`，并用 `prep status --json` 核对当前轮；未提交的校验错误按提示修正输入。

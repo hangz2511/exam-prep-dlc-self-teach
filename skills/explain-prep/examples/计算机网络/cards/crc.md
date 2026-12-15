@@ -1,5 +1,5 @@
 ---
-action: a2
+point: 2
 depth: 大题
 score: 8
 basis: 作业

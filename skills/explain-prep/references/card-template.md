@@ -6,7 +6,7 @@
 
 ```markdown
 ---
-action: a2
+point: 2
 depth: 大题
 score: 8
 basis: 作业
@@ -33,7 +33,7 @@ basis: 作业
 
 | 字段 | 取值 | 说明 |
 |---|---|---|
-| action | `prep catalog show` 里的编号 | 一卡一个动作，不合并 |
+| point | `prep point list --json` 里的考点 id | 一卡一个考点，不合并 |
 | depth | 辨认 / 简答 / 大题 | 这张卡实际写到的深度 |
 | score | 整数 | 该考点出现过的最高分值，不是卡的分值 |
 | basis | 真题 / 作业 / 大纲 / 估计 | 分值从哪来；填估计要写理由 |
@@ -42,7 +42,7 @@ basis: 作业
 
 ```markdown
 ---
-action: a2
+point: 2
 depth: 大题
 score: 8
 basis: 作业
@@ -84,7 +84,7 @@ P = 1001（r = 3），M = 1101，求 FCS 和发送码。
 
 ```markdown
 ---
-action: a1
+point: 1
 depth: 简答
 score: 10
 basis: 真题
@@ -96,6 +96,6 @@ HTTP 用 TCP，默认 80 端口。
 
 这份卡只有结论：能答"HTTP 走什么协议"，答不了"持续连接下 N 个对象要几个 RTT"。检查会报**深度不足**，因为 `score` 是 10、`depth` 只有简答。谎报 `score` 能让检查闭嘴，但考场上闭不了。
 
-## 缺口样例：某动作没有卡
+## 缺口样例：某考点没有卡
 
-`cards/` 里找不到对应 `action` 的文件，检查报**缺卡**。这种最危险：复习时以为覆盖了，其实这块从来没进过讲解。
+`cards/` 里找不到对应 `point` 的文件，检查报**缺卡**。这种最危险：复习时以为覆盖了，其实这块从来没进过讲解。
